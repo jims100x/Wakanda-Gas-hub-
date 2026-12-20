@@ -1,0 +1,1065 @@
+<a href=""></a>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wakanda Gas Hub — Itumbi, Tanzania</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    /* Custom subtle scrollbar for cart drawer */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #020617;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ea580c;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased selection:bg-orange-500 selection:text-white min-h-screen flex flex-col overflow-x-hidden">
+  <div id="app" class="flex-1 flex flex-col"></div>
+
+  <script>
+    /**
+     * Wakanda Gas Hub — Customer-Facing Storefront (Itumbi, Tanzania)
+     * Reads catalog prices, delivery fee, hours, and saves new orders to localStorage
+     * under the same key used by the separate Admin Dashboard.
+     */
+    (function () {
+      "use strict";
+
+      const ADMIN_STORAGE_KEY = "wakanda_gas_hub_admin_state_v1";
+
+      const DEFAULT_CATALOG = [
+        {
+          id: "lpg-8kg",
+          category: "lpg",
+          nameEn: "LPG Cylinder — 8 kg",
+          nameSw: "Mtungi wa Gesi ya LPG — Kilo 8",
+          unitEn: "8 kg Refill / Exchange",
+          unitSw: "Kujaza / Kubadili Kilo 8",
+          descEn: "Compact and reliable cooking gas cylinder ideal for small households and fast kitchens in Itumbi.",
+          descSw: "Mtungi mdogo na imara wa gesi ya kupikia, bora kwa familia ndogo na matumizi ya haraka Itumbi.",
+          price: 28000,
+          inStock: true
+        },
+        {
+          id: "lpg-15kg",
+          category: "lpg",
+          nameEn: "LPG Cylinder — 15 kg",
+          nameSw: "Mtungi wa Gesi ya LPG — Kilo 15",
+          unitEn: "15 kg Refill / Exchange",
+          unitSw: "Kujaza / Kubadili Kilo 15",
+          descEn: "Our most popular household and restaurant cylinder with clean-burning, long-lasting LPG.",
+          descSw: "Mtungi unaopendwa zaidi kwa familia na migahawa, gesi safi inayodumu kwa muda mrefu.",
+          price: 52000,
+          inStock: true
+        },
+        {
+          id: "lpg-38kg",
+          category: "lpg",
+          nameEn: "LPG Cylinder — 38 kg",
+          nameSw: "Mtungi Mkubwa wa Kilo 38",
+          unitEn: "38 kg Bulk Cylinder",
+          unitSw: "Mtungi Mkubwa wa Biashara",
+          descEn: "Heavy-duty bulk gas supply built for hotels, catering, mining camps, and commercial kitchens.",
+          descSw: "Gesi ya kiasi kikubwa kwa hoteli, migahawa mikubwa, kambi za madini, na matumizi ya kibiashara.",
+          price: 132000,
+          inStock: true
+        },
+        {
+          id: "o2-industrial",
+          category: "gas",
+          nameEn: "Industrial Oxygen Cylinder",
+          nameSw: "Oksijeni ya Viwandani",
+          unitEn: "Industrial Cylinder",
+          unitSw: "Mtungi wa Viwandani",
+          descEn: "High-purity oxygen for metal cutting, welding workshops, fabrication, and mining maintenance.",
+          descSw: "Oksijeni safi ya kiwango cha juu kwa kuchomelea, kukata vyuma, karakana na matengenezo ya migodini.",
+          price: 85000,
+          inStock: true
+        },
+        {
+          id: "o2-medical",
+          category: "gas",
+          nameEn: "Medical Oxygen Cylinder",
+          nameSw: "Oksijeni ya Tiba / Hospitali",
+          unitEn: "Medical Grade Cylinder",
+          unitSw: "Mtungi wa Tiba",
+          descEn: "Certified medical-grade oxygen ready for clinics, dispensaries, and emergency care in Chunya/Itumbi.",
+          descSw: "Oksijeni iliyothibitishwa kwa matumizi ya hospitali, zahanati, na huduma za dharura Itumbi/Chunya.",
+          price: 95000,
+          inStock: true
+        },
+        {
+          id: "acetylene-gas",
+          category: "gas",
+          nameEn: "Acetylene Cylinder",
+          nameSw: "Gesi ya Asetilini",
+          unitEn: "Welding Cylinder",
+          unitSw: "Mtungi wa Kuchomelea",
+          descEn: "Premium fuel gas for oxy-acetylene welding, brazing, and precision metal cutting.",
+          descSw: "Gesi bora ya kuchomelea na kukata vyuma kwa usahihi wa hali ya juu karakanani.",
+          price: 110000,
+          inStock: true
+        },
+        {
+          id: "co2-gas",
+          category: "gas",
+          nameEn: "Carbon Dioxide (CO₂) Cylinder",
+          nameSw: "Dioksidi Kaboni (CO₂)",
+          unitEn: "CO₂ Cylinder",
+          unitSw: "Mtungi wa CO₂",
+          descEn: "Food & industrial grade CO₂ for beverage dispensing, shielding welding, and fire suppression.",
+          descSw: "Gesi ya CO₂ kwa vinywaji, uchomeleaji wa kisasa, na mifumo ya kuzimia moto.",
+          price: 68000,
+          inStock: true
+        },
+        {
+          id: "borax-gold",
+          category: "refining",
+          nameEn: "Borax for Gold Purification",
+          nameSw: "Borax ya Kusafisha Dhahabu",
+          unitEn: "1 kg Flux Pack",
+          unitSw: "Pakiti ya Kilo 1",
+          descEn: "Pure anhydrous borax flux trusted by artisanal miners and refiners in Itumbi for clean gold smelting.",
+          descSw: "Borax safi inayotumiwa na wachimbaji na wasafishaji wa dhahabu Itumbi kwa uyeyushaji safi.",
+          price: 18000,
+          inStock: true
+        }
+      ];
+
+      const DEFAULT_HOURS = {
+        sunThu: "Sun – Thu: 7:30 AM – 9:00 PM",
+        fri: "Friday: 7:30 AM – 6:00 PM",
+        sat: "Saturday: 6:00 PM – 9:00 PM"
+      };
+
+      const I18N = {
+        en: {
+          brandSub: "Itumbi, Tanzania",
+          cart: "Cart",
+          heroBadge: "Fast Local Dispatch • Itumbi & Surroundings",
+          heroTitle: "Reliable Gas & Gold Purification Supplies in Itumbi.",
+          heroDesc: "Order cooking LPG cylinders, industrial & medical gases, and pure Borax flux with rapid doorstep or workshop delivery across Itumbi, Tanzania.",
+          shopNow: "Browse Products",
+          hoursTitle: "Operating Hours",
+          all: "All Products",
+          lpg: "LPG Cylinders",
+          gas: "Industrial & Medical Gases",
+          refining: "Gold Purification",
+          addToCart: "Add to Cart",
+          added: "Added to cart!",
+          outOfStock: "Out of Stock",
+          catalogTitle: "Our Gas & Supply Catalog",
+          catalogSubtitle: "Transparent local prices in Tanzanian Shillings (TZS). Same-day delivery across Itumbi.",
+          cartTitle: "Your Order Cart",
+          emptyCart: "Your cart is currently empty. Add LPG cylinders, gases, or Borax to get started.",
+          subtotal: "Subtotal",
+          deliveryFee: "Itumbi Delivery Fee",
+          total: "Total",
+          checkoutDetails: "Delivery & Payment Details",
+          customerName: "Full Name",
+          customerNamePh: "e.g. Baraka Mwakyusa",
+          customerPhone: "Phone Number (WhatsApp / Mobile)",
+          customerPhonePh: "+255 7XX XXX XXX",
+          locationLabel: "Delivery Location / Landmark in Itumbi",
+          locationPh: "e.g. Near Itumbi Market, Bus Stand, or Workshop",
+          searchMaps: "Search on Google Maps",
+          paymentMethod: "Payment Method",
+          payHalopesa: "Halopesa Mobile Money",
+          payCard: "Visa / Mastercard / Amex Card",
+          payClickpesa: "ClickPesa / Pesapal Gateway",
+          placeOrder: "Place Order",
+          orderConfirmedTitle: "Order Confirmed!",
+          orderConfirmedDesc: "Thank you for ordering from Wakanda Gas Hub. Our dispatch team in Itumbi has received your order.",
+          orderIdLabel: "Order ID",
+          close: "Close & Continue Shopping",
+          footerRights: "© 2026 Wakanda Gas Hub • Itumbi, Tanzania. Safe, reliable energy & refining supplies.",
+          footerContact: "Phone: +255 714 000 112 • Email: orders@wakandagashub.co.tz",
+          missingFields: "Please enter your name, phone number, and delivery location."
+        },
+        sw: {
+          brandSub: "Itumbi, Tanzania",
+          cart: "Kikapu",
+          heroBadge: "Huduma ya Haraka • Itumbi na Maeneo Jirani",
+          heroTitle: "Gesi ya Uhakika na Vifaa vya Kusafisha Dhahabu Itumbi.",
+          heroDesc: "Agiza mitungi ya gesi ya kupikia (LPG), gesi za viwandani na hospitali, pamoja na Borax safi kwa usafirishaji wa haraka Itumbi, Tanzania.",
+          shopNow: "Tazama Bidhaa",
+          hoursTitle: "Saa za Kazi",
+          all: "Bidhaa Zote",
+          lpg: "Mitungi ya LPG",
+          gas: "Gesi za Viwandani & Tiba",
+          refining: "Usafishaji Dhahabu",
+          addToCart: "Weka Kwenye Kikapu",
+          added: "Imewekwa kwenye kikapu!",
+          outOfStock: "Imeisha Kwa Sasa",
+          catalogTitle: "Orodha ya Gesi na Bidhaa Zetu",
+          catalogSubtitle: "Bei za wazi kwa Shilingi ya Tanzania (TZS). Usafirishaji wa siku hiyo hiyo ndani ya Itumbi.",
+          cartTitle: "Kikapu Chako cha Oda",
+          emptyCart: "Kikapu chako ni tupu. Chagua mitungi ya LPG, gesi, au Borax kuanza.",
+          subtotal: "Jumla Ndogo",
+          deliveryFee: "Gharama ya Usafiri Itumbi",
+          total: "Jumla Kuu",
+          checkoutDetails: "Taarifa za Usafirishaji na Malipo",
+          customerName: "Jina Kamili",
+          customerNamePh: "mf. Baraka Mwakyusa",
+          customerPhone: "Namba ya Simu (WhatsApp / Mkononi)",
+          customerPhonePh: "+255 7XX XXX XXX",
+          locationLabel: "Eneo / Alama Maarufu Itumbi",
+          locationPh: "mf. Karibu na Soko la Itumbi, Stendi, au Karakana",
+          searchMaps: "Tafuta kwenye Google Maps",
+          paymentMethod: "Njia ya Malipo",
+          payHalopesa: "Halopesa (Lipa kwa Simu)",
+          payCard: "Kadi ya Benki (Visa / Mastercard / Amex)",
+          payClickpesa: "ClickPesa / Pesapal",
+          placeOrder: "Tuma Oda Sasa",
+          orderConfirmedTitle: "Oda Imepokelewa!",
+          orderConfirmedDesc: "Asante kwa kuagiza Wakanda Gas Hub. Timu yetu ya Itumbi imepokea oda yako na itawasiliana nawe mara moja.",
+          orderIdLabel: "Namba ya Oda",
+          close: "Funga & Endelea Kununua",
+          footerRights: "© 2026 Wakanda Gas Hub • Itumbi, Tanzania. Nishati salama na vifaa vya kusafisha dhahabu.",
+          footerContact: "Simu: +255 714 000 112 • Barua pepe: orders@wakandagashub.co.tz",
+          missingFields: "Tafadhali jaza jina lako, namba ya simu, na eneo la usafirishaji."
+        }
+      };
+
+      function loadAdminSyncedData() {
+        try {
+          const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+          if (!raw) {
+            return {
+              catalog: JSON.parse(JSON.stringify(DEFAULT_CATALOG)),
+              deliveryFee: 3000,
+              hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)),
+              orders: []
+            };
+          }
+          const parsed = JSON.parse(raw);
+          const mergedCatalog = Array.isArray(parsed.catalog) && parsed.catalog.length > 0
+            ? parsed.catalog.map((item) => {
+                const fallback = DEFAULT_CATALOG.find((d) => d.id === item.id);
+                return Object.assign({}, fallback || {}, item);
+              })
+            : JSON.parse(JSON.stringify(DEFAULT_CATALOG));
+
+          return {
+            catalog: mergedCatalog,
+            deliveryFee: typeof parsed.deliveryFee === "number" ? parsed.deliveryFee : 3000,
+            hours: parsed.hours ? Object.assign({}, DEFAULT_HOURS, parsed.hours) : JSON.parse(JSON.stringify(DEFAULT_HOURS)),
+            orders: Array.isArray(parsed.orders) ? parsed.orders : []
+          };
+        } catch (err) {
+          console.error("Failed to read localStorage:", err);
+          return {
+            catalog: JSON.parse(JSON.stringify(DEFAULT_CATALOG)),
+            deliveryFee: 3000,
+            hours: JSON.parse(JSON.stringify(DEFAULT_HOURS)),
+            orders: []
+          };
+        }
+      }
+
+      const synced = loadAdminSyncedData();
+
+      const state = {
+        lang: "en",
+        category: "all",
+        catalog: synced.catalog,
+        deliveryFee: synced.deliveryFee,
+        hours: synced.hours,
+        cart: [], // [{ id, qty }]
+        cartOpen: false,
+        customerName: "",
+        customerPhone: "",
+        location: "",
+        paymentMethod: "Halopesa Mobile Money",
+        formError: null,
+        toast: null,
+        confirmedOrder: null
+      };
+
+      function t(key) {
+        return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+      }
+
+      function esc(str) {
+        if (str === null || str === undefined) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      function formatTZS(amount) {
+        return `${(Number(amount) || 0).toLocaleString("en-US")} TZS`;
+      }
+
+      function showToast(msg) {
+        state.toast = msg;
+        render();
+        setTimeout(() => {
+          if (state.toast === msg) {
+            state.toast = null;
+            render();
+          }
+        }, 2200);
+      }
+
+      function getCartCount() {
+        return state.cart.reduce((sum, entry) => sum + entry.qty, 0);
+      }
+
+      function getCartItemsDetailed() {
+        return state.cart
+          .map((entry) => {
+            const product = state.catalog.find((p) => p.id === entry.id);
+            if (!product) return null;
+            return { product, qty: entry.qty, lineTotal: (Number(product.price) || 0) * entry.qty };
+          })
+          .filter(Boolean);
+      }
+
+      function getSubtotal() {
+        return getCartItemsDetailed().reduce((sum, row) => sum + row.lineTotal, 0);
+      }
+
+      function flameIcon(classes = "w-6 h-6") {
+        return `
+          <svg class="${classes}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12.5 2.2C12.5 2.2 18.5 6.8 18.5 13.1C18.5 16.8 15.6 19.8 12 19.8C8.4 19.8 5.5 16.8 5.5 13.1C5.5 10.7 6.8 8.5 8.1 7.2C8.1 9.1 9.4 10.1 10.5 10.1C9.2 7.4 10.8 4.1 12.5 2.2Z" fill="url(#hubFlame)" />
+            <path d="M12 12.2C12 12.2 14.5 14.1 14.5 16.3C14.5 17.7 13.4 18.8 12 18.8C10.6 18.8 9.5 17.7 9.5 16.3C9.5 14.4 11.1 13.1 12 12.2Z" fill="#fef08a" />
+            <defs>
+              <linearGradient id="hubFlame" x1="6" y1="2" x2="18" y2="20" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="55%" stop-color="#ea580c" />
+                <stop offset="100%" stop-color="#b91c1c" />
+              </linearGradient>
+            </defs>
+          </svg>
+        `;
+      }
+
+      function categoryIcon(cat) {
+        if (cat === "lpg") {
+          return `<svg class="w-5 h-5 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="6" width="10" height="15" rx="4"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M9 12h6"/></svg>`;
+        }
+        if (cat === "refining") {
+          return `<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 19 8 15 21 9 21 5 8 12 2"/></svg>`;
+        }
+        return `<svg class="w-5 h-5 text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`;
+      }
+
+      function renderHeader() {
+        const count = getCartCount();
+        return `
+          <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+              <a href="#top" class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-slate-900 border border-orange-500/40 flex items-center justify-center shrink-0 shadow-lg shadow-orange-950/40">
+                  ${flameIcon("w-6 h-6")}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-base sm:text-lg font-extrabold text-white tracking-tight truncate">Wakanda Gas Hub</div>
+                  <div class="text-[11px] sm:text-xs font-medium text-amber-400 truncate">${esc(t("brandSub"))}</div>
+                </div>
+              </a>
+
+              <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- EN / SW Toggle -->
+                <div class="flex items-center bg-slate-900 border border-slate-800 rounded-xl p-1">
+                  <button
+                    type="button"
+                    data-action="set-lang"
+                    data-lang="en"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                      state.lang === "en" ? "bg-orange-600 text-white" : "text-slate-400 hover:text-white"
+                    }"
+                  >EN</button>
+                  <button
+                    type="button"
+                    data-action="set-lang"
+                    data-lang="sw"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                      state.lang === "sw" ? "bg-orange-600 text-white" : "text-slate-400 hover:text-white"
+                    }"
+                  >SW</button>
+                </div>
+
+                <!-- Cart Button -->
+                <button
+                  type="button"
+                  data-action="open-cart"
+                  class="relative flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-bold transition shadow-lg shadow-orange-950/50"
+                >
+                  <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                  </svg>
+                  <span class="hidden sm:inline">${esc(t("cart"))}</span>
+                  <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-950 text-amber-300 text-[11px] font-extrabold">
+                    ${count}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </header>
+        `;
+      }
+
+      function renderHero() {
+        return `
+          <section id="top" class="relative overflow-hidden bg-slate-950 border-b border-slate-800/80">
+            <!-- Subtle ambient glow -->
+            <div class="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-orange-600/15 blur-3xl"></div>
+            <div class="pointer-events-none absolute -bottom-24 -left-24 w-96 h-96 rounded-full bg-amber-500/10 blur-3xl"></div>
+
+            <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+                <div class="lg:col-span-7 space-y-6">
+                  <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/30 text-amber-300 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    ${esc(t("heroBadge"))}
+                  </div>
+
+                  <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.12]">
+                    ${esc(t("heroTitle"))}
+                  </h1>
+
+                  <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl">
+                    ${esc(t("heroDesc"))}
+                  </p>
+
+                  <div class="flex flex-wrap items-center gap-3 pt-1">
+                    <a
+                      href="#catalog"
+                      class="px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold transition shadow-lg shadow-orange-950/50"
+                    >
+                      ${esc(t("shopNow"))} →
+                    </a>
+                    <button
+                      type="button"
+                      data-action="open-cart"
+                      class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 text-sm font-bold transition"
+                    >
+                      ${esc(t("cart"))} (${getCartCount()})
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Operating Hours Card -->
+                <div class="lg:col-span-5">
+                  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl">
+                    <div class="flex items-center gap-3 mb-4">
+                      <span class="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-amber-400">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                        </svg>
+                      </span>
+                      <div>
+                        <h2 class="text-base font-extrabold text-white">${esc(t("hoursTitle"))}</h2>
+                        <p class="text-xs text-slate-400">Itumbi, Chunya District, Tanzania</p>
+                      </div>
+                    </div>
+
+                    <div class="space-y-2.5 text-sm">
+                      <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span class="text-slate-300 font-medium">${esc(state.hours.sunThu)}</span>
+                      </div>
+                      <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span class="text-slate-300 font-medium">${esc(state.hours.fri)}</span>
+                      </div>
+                      <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-950 border border-slate-800">
+                        <span class="text-amber-300 font-semibold">${esc(state.hours.sat)}</span>
+                      </div>
+                    </div>
+
+                    <div class="mt-4 pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                      <span>Itumbi Delivery Fee</span>
+                      <span class="font-bold text-amber-300">${formatTZS(state.deliveryFee)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderCatalog() {
+        const tabs = [
+          { id: "all", label: t("all") },
+          { id: "lpg", label: t("lpg") },
+          { id: "gas", label: t("gas") },
+          { id: "refining", label: t("refining") }
+        ];
+
+        const filtered = state.category === "all"
+          ? state.catalog
+          : state.catalog.filter((item) => item.category === state.category);
+
+        return `
+          <section id="catalog" class="bg-slate-950 py-12 sm:py-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+              <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+                <div>
+                  <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">${esc(t("catalogTitle"))}</h2>
+                  <p class="text-sm text-slate-400 mt-1">${esc(t("catalogSubtitle"))}</p>
+                </div>
+
+                <!-- Category Filter Tabs -->
+                <div class="flex flex-wrap gap-2">
+                  ${tabs
+                    .map(
+                      (tab) => `
+                    <button
+                      type="button"
+                      data-action="set-category"
+                      data-category="${tab.id}"
+                      class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ${
+                        state.category === tab.id
+                          ? "bg-orange-600 text-white border-orange-500 shadow-md shadow-orange-950/40"
+                          : "bg-slate-900 text-slate-300 border-slate-800 hover:border-orange-500/50 hover:text-amber-300"
+                      }"
+                    >
+                      ${esc(tab.label)}
+                    </button>`
+                    )
+                    .join("")}
+                </div>
+              </div>
+
+              <!-- Product Grid -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                ${filtered
+                  .map((item) => {
+                    const name = state.lang === "sw" && item.nameSw ? item.nameSw : item.nameEn;
+                    const unit = state.lang === "sw" && item.unitSw ? item.unitSw : (item.unitEn || item.unit || "");
+                    const desc = state.lang === "sw" && item.descSw ? item.descSw : (item.descEn || "");
+                    const inCartEntry = state.cart.find((c) => c.id === item.id);
+                    const inStock = item.inStock !== false;
+
+                    return `
+                      <article class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between hover:border-orange-500/50 transition group">
+                        <div class="space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <span class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0">
+                              ${categoryIcon(item.category)}
+                            </span>
+                            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                              inStock
+                                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                                : "bg-red-500/15 text-red-300 border border-red-500/30"
+                            }">
+                              ${inStock ? (state.lang === "sw" ? "Inapatikana" : "In Stock") : esc(t("outOfStock"))}
+                            </span>
+                          </div>
+
+                          <div>
+                            <h3 class="text-base font-extrabold text-white group-hover:text-amber-300 transition leading-snug">
+                              ${esc(name)}
+                            </h3>
+                            <p class="text-xs font-semibold text-amber-400/90 mt-1">${esc(unit)}</p>
+                          </div>
+
+                          ${desc ? `<p class="text-xs text-slate-400 leading-relaxed">${esc(desc)}</p>` : ""}
+                        </div>
+
+                        <div class="pt-5 mt-4 border-t border-slate-800/80 space-y-3">
+                          <div class="flex items-baseline justify-between">
+                            <span class="text-lg font-black text-white">${formatTZS(item.price)}</span>
+                            ${
+                              inCartEntry
+                                ? `<span class="text-xs font-bold text-amber-300">${inCartEntry.qty} in cart</span>`
+                                : ""
+                            }
+                          </div>
+
+                          <button
+                            type="button"
+                            data-action="add-to-cart"
+                            data-id="${esc(item.id)}"
+                            ${!inStock ? "disabled" : ""}
+                            class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition ${
+                              inStock
+                                ? "bg-orange-600 hover:bg-orange-500 text-white active:scale-[0.98]"
+                                : "bg-slate-800 text-slate-500 cursor-not-allowed"
+                            }"
+                          >
+                            ${inStock ? esc(t("addToCart")) : esc(t("outOfStock"))}
+                          </button>
+                        </div>
+                      </article>
+                    `;
+                  })
+                  .join("")}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderCartDrawer() {
+        if (!state.cartOpen) return "";
+
+        const items = getCartItemsDetailed();
+        const subtotal = getSubtotal();
+        const delivery = items.length > 0 ? state.deliveryFee : 0;
+        const total = subtotal + delivery;
+        const mapsQuery = encodeURIComponent((state.location || "Itumbi") + ", Chunya, Tanzania");
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${mapsQuery}`;
+
+        return `
+          <div class="fixed inset-0 z-50 flex justify-end">
+            <!-- Backdrop -->
+            <div data-action="close-cart" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm"></div>
+
+            <!-- Slide-over Panel -->
+            <aside class="relative z-10 w-full max-w-md bg-slate-900 border-l border-slate-800 h-full flex flex-col shadow-2xl">
+              <!-- Drawer Header -->
+              <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+                <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                  ${flameIcon("w-5 h-5")}
+                  ${esc(t("cartTitle"))}
+                </h2>
+                <button
+                  type="button"
+                  data-action="close-cart"
+                  class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 flex items-center justify-center transition"
+                  aria-label="Close cart"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <!-- Drawer Content -->
+              <div class="flex-1 overflow-y-auto p-5 space-y-6">
+                ${
+                  items.length === 0
+                    ? `<div class="py-12 text-center space-y-3">
+                         <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-center text-slate-500">
+                           <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                             <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                           </svg>
+                         </div>
+                         <p class="text-sm text-slate-400 max-w-xs mx-auto">${esc(t("emptyCart"))}</p>
+                       </div>`
+                    : `
+                      <!-- Cart Items -->
+                      <div class="space-y-3">
+                        ${items
+                          .map(({ product, qty, lineTotal }) => {
+                            const name = state.lang === "sw" && product.nameSw ? product.nameSw : product.nameEn;
+                            return `
+                              <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                  <p class="text-sm font-bold text-white truncate">${esc(name)}</p>
+                                  <p class="text-xs text-amber-300 font-semibold mt-0.5">${formatTZS(lineTotal)}</p>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    data-action="dec-qty"
+                                    data-id="${esc(product.id)}"
+                                    class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold text-sm"
+                                  >−</button>
+                                  <span class="w-6 text-center text-xs font-extrabold text-white">${qty}</span>
+                                  <button
+                                    type="button"
+                                    data-action="inc-qty"
+                                    data-id="${esc(product.id)}"
+                                    class="w-7 h-7 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white font-bold text-sm"
+                                  >+</button>
+                                </div>
+                              </div>
+                            `;
+                          })
+                          .join("")}
+                      </div>
+
+                      <!-- Summary Totals -->
+                      <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-sm">
+                        <div class="flex justify-between text-slate-400">
+                          <span>${esc(t("subtotal"))}</span>
+                          <span class="font-semibold text-slate-200">${formatTZS(subtotal)}</span>
+                        </div>
+                        <div class="flex justify-between text-slate-400">
+                          <span>${esc(t("deliveryFee"))}</span>
+                          <span class="font-semibold text-slate-200">${formatTZS(delivery)}</span>
+                        </div>
+                        <div class="flex justify-between pt-2 border-t border-slate-800 text-base font-extrabold">
+                          <span class="text-white">${esc(t("total"))}</span>
+                          <span class="text-amber-300">${formatTZS(total)}</span>
+                        </div>
+                      </div>
+
+                      <!-- Checkout Form -->
+                      <form id="checkout-form" class="space-y-4">
+                        <h3 class="text-sm font-extrabold text-white uppercase tracking-wider">${esc(t("checkoutDetails"))}</h3>
+
+                        ${
+                          state.formError
+                            ? `<div class="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-semibold">${esc(state.formError)}</div>`
+                            : ""
+                        }
+
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 mb-1">${esc(t("customerName"))}</label>
+                          <input
+                            type="text"
+                            data-form-field="customerName"
+                            value="${esc(state.customerName)}"
+                            placeholder="${esc(t("customerNamePh"))}"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 mb-1">${esc(t("customerPhone"))}</label>
+                          <input
+                            type="tel"
+                            data-form-field="customerPhone"
+                            value="${esc(state.customerPhone)}"
+                            placeholder="${esc(t("customerPhonePh"))}"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+
+                        <div>
+                          <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-400">${esc(t("locationLabel"))}</label>
+                            <a
+                              href="${mapsUrl}"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="text-[11px] font-bold text-amber-400 hover:underline flex items-center gap-1"
+                            >
+                              ${esc(t("searchMaps"))} ↗
+                            </a>
+                          </div>
+                          <input
+                            type="text"
+                            data-form-field="location"
+                            value="${esc(state.location)}"
+                            placeholder="${esc(t("locationPh"))}"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+
+                        <div>
+                          <label class="block text-xs font-semibold text-slate-400 mb-2">${esc(t("paymentMethod"))}</label>
+                          <div class="space-y-2">
+                            ${[
+                              "Halopesa Mobile Money",
+                              "Visa / Mastercard / Amex Card",
+                              "ClickPesa / Pesapal Gateway"
+                            ]
+                              .map((method) => {
+                                const label =
+                                  method === "Halopesa Mobile Money"
+                                    ? t("payHalopesa")
+                                    : method === "Visa / Mastercard / Amex Card"
+                                    ? t("payCard")
+                                    : t("payClickpesa");
+                                const checked = state.paymentMethod === method;
+                                return `
+                                  <label class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                                    checked
+                                      ? "bg-orange-500/15 border-orange-500 text-white"
+                                      : "bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700"
+                                  }">
+                                    <input
+                                      type="radio"
+                                      name="paymentMethod"
+                                      value="${esc(method)}"
+                                      data-form-field="paymentMethod"
+                                      ${checked ? "checked" : ""}
+                                      class="accent-orange-500"
+                                    />
+                                    <span class="text-xs sm:text-sm font-semibold">${esc(label)}</span>
+                                  </label>
+                                `;
+                              })
+                              .join("")}
+                          </div>
+                        </div>
+
+                        <button
+                          type="submit"
+                          data-action="place-order"
+                          class="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-extrabold transition shadow-lg shadow-orange-950/60"
+                        >
+                          ${esc(t("placeOrder"))} • ${formatTZS(total)}
+                        </button>
+                      </form>
+                    `
+                }
+              </div>
+            </aside>
+          </div>
+        `;
+      }
+
+      function renderConfirmationModal() {
+        if (!state.confirmedOrder) return "";
+        const o = state.confirmedOrder;
+
+        return `
+          <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+            <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5 shadow-2xl">
+              <div class="text-center space-y-2">
+                <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+                  <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="20 6 9 17 4 12"/>
+                  </svg>
+                </div>
+                <h2 class="text-xl font-extrabold text-white">${esc(t("orderConfirmedTitle"))}</h2>
+                <p class="text-xs sm:text-sm text-slate-400">${esc(t("orderConfirmedDesc"))}</p>
+              </div>
+
+              <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2 text-xs sm:text-sm">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">${esc(t("orderIdLabel"))}</span>
+                  <span class="font-extrabold text-amber-300">${esc(o.id)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Customer</span>
+                  <span class="font-semibold text-white">${esc(o.customer)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Location</span>
+                  <span class="font-semibold text-slate-200 text-right max-w-[60%]">${esc(o.area)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Items</span>
+                  <span class="font-semibold text-slate-200 text-right max-w-[60%]">${esc(o.itemsSummary)}</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">Payment</span>
+                  <span class="font-semibold text-slate-200">${esc(o.payment)}</span>
+                </div>
+                <div class="flex justify-between pt-2 border-t border-slate-800 font-extrabold">
+                  <span class="text-white">${esc(t("total"))}</span>
+                  <span class="text-amber-300">${formatTZS(o.total)}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-action="close-modal"
+                class="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold transition"
+              >
+                ${esc(t("close"))}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderFooter() {
+        return `
+          <footer class="bg-orange-950 text-amber-100 border-t border-orange-900 mt-auto">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div class="space-y-3">
+                  <div class="flex items-center gap-2.5">
+                    ${flameIcon("w-6 h-6")}
+                    <span class="text-lg font-extrabold text-amber-50">Wakanda Gas Hub</span>
+                  </div>
+                  <p class="text-xs sm:text-sm text-amber-200/90 leading-relaxed">
+                    Itumbi, Chunya District, Tanzania.<br/>
+                    LPG Cylinders, Industrial & Medical Gases, and Borax for Gold Purification.
+                  </p>
+                </div>
+
+                <div class="space-y-2 text-xs sm:text-sm">
+                  <h3 class="font-extrabold text-amber-50 uppercase tracking-wider text-xs">${esc(t("hoursTitle"))}</h3>
+                  <p class="text-amber-100/90">${esc(state.hours.sunThu)}</p>
+                  <p class="text-amber-100/90">${esc(state.hours.fri)}</p>
+                  <p class="text-amber-100/90">${esc(state.hours.sat)}</p>
+                </div>
+
+                <div class="space-y-2 text-xs sm:text-sm">
+                  <h3 class="font-extrabold text-amber-50 uppercase tracking-wider text-xs">Contact & Location</h3>
+                  <p class="text-amber-100/90">+255 714 000 112</p>
+                  <p class="text-amber-100/90">orders@wakandagashub.co.tz</p>
+                  <p class="text-amber-200/80 text-xs pt-1">Itumbi Market Road, Chunya, Tanzania</p>
+                </div>
+              </div>
+
+              <div class="mt-8 pt-6 border-t border-orange-900/80 text-center text-xs text-amber-200/80">
+                ${esc(t("footerRights"))}
+              </div>
+            </div>
+          </footer>
+        `;
+      }
+
+      function saveOrderToAdminStorage(order) {
+        try {
+          const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
+          const existing = raw ? JSON.parse(raw) : {};
+          const orders = Array.isArray(existing.orders) ? existing.orders : [];
+          orders.unshift(order);
+          const updated = Object.assign({}, existing, { orders });
+          localStorage.setItem(ADMIN_STORAGE_KEY, JSON.stringify(updated));
+        } catch (err) {
+          console.error("Failed to save order to localStorage:", err);
+        }
+      }
+
+      function render() {
+        const root = document.getElementById("app");
+        if (!root) return;
+
+        root.innerHTML = `
+          ${renderHeader()}
+          <main class="flex-1 bg-slate-950">
+            ${renderHero()}
+            ${renderCatalog()}
+          </main>
+          ${renderFooter()}
+          ${renderCartDrawer()}
+          ${renderConfirmationModal()}
+          ${
+            state.toast
+              ? `<div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-amber-300 border border-amber-500/40 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xl">
+                   ${esc(state.toast)}
+                 </div>`
+              : ""
+          }
+        `;
+      }
+
+      document.addEventListener("click", function (event) {
+        const btn = event.target.closest("[data-action]");
+        if (!btn) return;
+        const action = btn.getAttribute("data-action");
+
+        try {
+          if (action === "set-lang") {
+            state.lang = btn.getAttribute("data-lang") === "sw" ? "sw" : "en";
+            render();
+          } else if (action === "set-category") {
+            state.category = btn.getAttribute("data-category") || "all";
+            render();
+          } else if (action === "open-cart") {
+            state.cartOpen = true;
+            state.formError = null;
+            render();
+          } else if (action === "close-cart") {
+            state.cartOpen = false;
+            render();
+          } else if (action === "add-to-cart") {
+            const id = btn.getAttribute("data-id");
+            const existing = state.cart.find((c) => c.id === id);
+            if (existing) existing.qty += 1;
+            else state.cart.push({ id, qty: 1 });
+            showToast(t("added"));
+          } else if (action === "inc-qty") {
+            const id = btn.getAttribute("data-id");
+            const existing = state.cart.find((c) => c.id === id);
+            if (existing) existing.qty += 1;
+            render();
+          } else if (action === "dec-qty") {
+            const id = btn.getAttribute("data-id");
+            const idx = state.cart.findIndex((c) => c.id === id);
+            if (idx !== -1) {
+              if (state.cart[idx].qty > 1) state.cart[idx].qty -= 1;
+              else state.cart.splice(idx, 1);
+            }
+            render();
+          } else if (action === "place-order") {
+            event.preventDefault();
+            const items = getCartItemsDetailed();
+            if (items.length === 0) return;
+
+            if (!state.customerName.trim() || !state.customerPhone.trim() || !state.location.trim()) {
+              state.formError = t("missingFields");
+              render();
+              return;
+            }
+
+            const total = getSubtotal() + state.deliveryFee;
+            const orderId = "WKH-" + Math.floor(1000 + Math.random() * 9000);
+            const itemsSummary = items
+              .map(({ product, qty }) => `${qty}x ${product.nameEn}`)
+              .join(", ");
+
+            const newOrder = {
+              id: orderId,
+              customer: state.customerName.trim(),
+              phone: state.customerPhone.trim(),
+              area: state.location.trim(),
+              payment: state.paymentMethod,
+              total,
+              status: "pending",
+              itemsSummary
+            };
+
+            saveOrderToAdminStorage(newOrder);
+            state.confirmedOrder = newOrder;
+            state.cart = [];
+            state.cartOpen = false;
+            state.formError = null;
+            render();
+          } else if (action === "close-modal") {
+            state.confirmedOrder = null;
+            render();
+          }
+        } catch (err) {
+          console.error("Action handler error:", err);
+        }
+      });
+
+      document.addEventListener("input", function (event) {
+        const el = event.target;
+        const field = el.getAttribute("data-form-field");
+        if (!field) return;
+        state[field] = el.value;
+      });
+
+      document.addEventListener("change", function (event) {
+        const el = event.target;
+        const field = el.getAttribute("data-form-field");
+        if (field === "paymentMethod") {
+          state.paymentMethod = el.value;
+          render();
+        }
+      });
+
+      // Keep storefront synced if Admin Dashboard updates localStorage in another tab
+      window.addEventListener("storage", function (event) {
+        if (event.key === ADMIN_STORAGE_KEY) {
+          const refreshed = loadAdminSyncedData();
+          state.catalog = refreshed.catalog;
+          state.deliveryFee = refreshed.deliveryFee;
+          state.hours = refreshed.hours;
+          render();
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
+```
